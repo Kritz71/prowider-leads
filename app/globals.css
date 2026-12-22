@@ -21,3 +21,19 @@ button:disabled { opacity:0.5; cursor:default; }
 .muted { color:var(--muted); }
 section { border-color:var(--line) !important; }
 pre:not(:empty) { border:1px solid var(--line); border-radius:4px; padding:1rem; }
+
+body { background:color-mix(in srgb, var(--accent) 4%, var(--bg)); }
+header { background:var(--bg); position:sticky; top:0; z-index:5; }
+form, section, .stat { background:var(--bg); border:1px solid var(--line); border-radius:10px; }
+form { padding:1.5rem; }
+.stat { padding:0.8rem 1rem; }
+.stat b { display:block; font-size:1.6rem; }
+.choices { display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; }
+.request .choice { border:1px solid var(--line); border-radius:8px; padding:0.7rem; text-align:center; cursor:pointer; }
+.request .choice:has(input:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); color:var(--accent); }
+.request .choice input { display:inline; width:auto; margin:0 0.35rem 0 0; accent-color:var(--accent); }
+.bar { height:8px; border-radius:8px; background:var(--line); overflow:hidden; }
+.bar div { height:100%; background:var(--accent); transition:width .4s; }
+.bar .full { background:#c2410c; }
+.pending { border-color:#b7791f !important; }
+summary { cursor:pointer; }

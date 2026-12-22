@@ -40,14 +40,14 @@ export default function RequestService() {
         <label>Your name<input name="name" autoComplete="name" minLength={2} required /></label>
         <label>Mobile number (10 digits)<input name="mobile" type="tel" inputMode="numeric" pattern="[0-9]{10}" required /></label>
         <label>City<input name="city" minLength={2} required /></label>
-        <label>Service
-          <select name="serviceId" defaultValue="" required>
-            <option value="" disabled>Choose one</option>
-            <option value="1">Service 1</option>
-            <option value="2">Service 2</option>
-            <option value="3">Service 3</option>
-          </select>
-        </label>
+        <fieldset>
+          <legend className="font-semibold">Service</legend>
+          <div className="choices mt-1">
+            {[1, 2, 3].map((n) => (
+              <label key={n} className="choice"><input type="radio" name="serviceId" value={n} required />Service {n}</label>
+            ))}
+          </div>
+        </fieldset>
         <label>What do you need?<textarea name="description" rows={4} minLength={5} required /></label>
         <button className="primary w-full" disabled={sending}>{sending ? "Sending..." : "Send enquiry"}</button>
       </form>
@@ -55,3 +55,4 @@ export default function RequestService() {
     </main>
   );
 }
+
