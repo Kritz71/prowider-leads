@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { allocateLead } from "@/lib/allocate";
+import { allocateLead } from "@/lib/allocate"; import { deliver } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().trim().min(2),
@@ -29,10 +29,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const lead = await allocateLead(leadId);
+    const lead = await allocateLead(leadId); await deliver(leadId).catch(console.error);
     return Response.json({ leadId, status: lead.status, reason: lead.pendingReason }, { status: 201 });
   } catch (error) {
     console.error(error); // the lead is saved and can be retried
     return Response.json({ leadId, status: "PENDING" }, { status: 202 });
   }
 }
+
