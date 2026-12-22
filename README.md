@@ -1,36 +1,131 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Prowider - Lead Generation and Automatic Distribution
 
-## Getting Started
+Live demo: YOUR-LIVE-URL
 
-First, run the development server:
+Pages: `/request-service`, `/dashboard`, `/test-tools` (password shared privately)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Stack: Next.js, TypeScript, Tailwind CSS, Prisma, PostgreSQL (Neon), Vercel
+
+## Setup
+
+Create `.env`:
+
+```
+DATABASE_URL="postgresql://..."
+ADMIN_KEY="password for test tools"
+WEBHOOK_SECRET="long random string"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then run:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+npm install
+npx prisma migrate deploy
+npx tsx --env-file=.env prisma/seed.ts
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Deployment: import the repository into Vercel, add the three variables and deploy. The database is hosted on Neon.
 
-## Learn More
+## Database design
 
-To learn more about Next.js, take a look at the following resources:
+- Service: the three services and each rotation cursor
+- Provider: quota, usage, month, active and subscription flags
+- ProviderService: which services a provider offers, and whether it is mandatory
+- Lead: enquiry and status. Unique on (mobile, serviceId)
+- Assignment: lead to provider. Unique on (leadId, providerId)
+- Notification: delivery status and attempts per assignment
+- Payment and WebhookEvent: payment history. Event ID is the primary key
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Lead distribution
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. The lead is saved first, so it is never lost.
+2. Mandatory providers are read from ProviderService.
+3. The remaining slots are filled by round robin, using a cursor stored per service.
+4. If three eligible providers are not available, nothing is assigned and the lead stays PENDING with a reason.
 
-## Deploy on Vercel
+## Concurrency
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Allocation runs in one database transaction. It locks the service row, then the provider rows in ID order, so competing requests wait their turn. This protects quotas and rotation. Unique constraints block duplicate leads and assignments.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## API
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | /api/leads | name, mobile, city, serviceId, description | 201, 202, 400, 409 or 500 |
+| GET | /api/dashboard | query: q,
+
+@'
+# Prowider - Lead Generation and Automatic Distribution
+
+Live demo: YOUR-LIVE-URL
+
+Pages: `/request-service`, `/dashboard`, `/test-tools` (password shared privately)
+
+Stack: Next.js, TypeScript, Tailwind CSS, Prisma, PostgreSQL (Neon), Vercel
+
+## Setup
+
+Create `.env`:
+
+```
+DATABASE_URL="postgresql://..."
+ADMIN_KEY="password for test tools"
+WEBHOOK_SECRET="long random string"
+```
+
+Then run:
+
+```
+npm install
+npx prisma migrate deploy
+npx tsx --env-file=.env prisma/seed.ts
+npm run dev
+```
+
+Deployment: import the repository into Vercel, add the three variables and deploy. The database is hosted on Neon.
+
+## Database design
+
+- Service: the three services and each rotation cursor
+- Provider: quota, usage, month, active and subscription flags
+- ProviderService: which services a provider offers, and whether it is mandatory
+- Lead: enquiry and status. Unique on (mobile, serviceId)
+- Assignment: lead to provider. Unique on (leadId, providerId)
+- Notification: delivery status and attempts per assignment
+- Payment and WebhookEvent: payment history. Event ID is the primary key
+
+## Lead distribution
+
+1. The lead is saved first, so it is never lost.
+2. Mandatory providers are read from ProviderService.
+3. The remaining slots are filled by round robin, using a cursor stored per service.
+4. If three eligible providers are not available, nothing is assigned and the lead stays PENDING with a reason.
+
+## Concurrency
+
+Allocation runs in one database transaction. It locks the service row, then the provider rows in ID order, so competing requests wait their turn. This protects quotas and rotation. Unique constraints block duplicate leads and assignments.
+
+## API
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | /api/leads | name, mobile, city, serviceId, description | 201, 202, 400, 409 or 500 |
+| GET | /api/dashboard | query: q, service, page | providers, pending leads, pages |
+| POST | /api/subscribe | providerId | pending payment |
+| POST | /api/webhook/payment-success | eventId, paymentId, status (success or failed) | PROCESSED, IGNORED or DUPLICATE |
+| POST | /api/test-tools | action, providerId (header x-admin-key) | operation result |
+
+## Webhook security
+
+The webhook needs an `x-signature` header: an HMAC-SHA256 of the raw body using WEBHOOK_SECRET, compared in constant time. A repeated event ID is rejected, and only a PENDING payment can change, so one payment resets quota once.
+
+## Recovery
+
+Email delivery is simulated. A failure is recorded on the Notification row. Retry updates that row only, so assignments are never duplicated. Retry also re-runs pending allocations.
+
+## Decisions and limitations
+
+- A quota cycle restarts each calendar month (UTC) or after a successful payment, so a provider can receive more than 10 leads in a month after paying.
+- The dashboard polls every 3 seconds. It is public, as the brief asks for a common testing dashboard; a real product would need provider login.
+- Pending leads are retried from the test tools, not automatically.
